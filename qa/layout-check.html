@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI 비서실 · layout check</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 12px;
+        background: #e9eaee;
+        font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      }
+      h1 {
+        font-size: 13px;
+        margin: 0 0 10px;
+      }
+      pre {
+        background: #14161a;
+        color: #9dffb0;
+        padding: 10px;
+        font-size: 12px;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        border-radius: 8px;
+        margin: 0 0 12px;
+      }
+      #frames {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      iframe {
+        border: 1px solid #a9adb6;
+        background: #fff;
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>AI 비서실 · layout check (실제 index.html + styles.css + app.js, API는 스텁)</h1>
+    <pre id="report">running…</pre>
+    <div id="frames"></div>
+
+    <script>
+      var FEED = [
+        {
+          id: "qa-1",
+          message: "오늘 남은 마감만 알려줘",
+          source: "web",
+          target: "메타 뮤즈",
+          status: "done",
+          reply: "오늘 남은 마감은 두 건이에요. ① 12/14 서울병원연구소 미팅 자료 오전까지, ② SGI보증 연락 회신 오후 3시 전.",
+          created_at: "2026-12-12T10:05:00.000000+00:00",
+          replied_at: "2026-12-12T10:05:40.000000+00:00",
+          acked: true,
+          meeting_id: null,
+          topic: "오늘 남은 마감만 알려줘",
+          turn_index: 1,
+          max_turns: 1,
+          turns_left: 0
+        },
+        {
+          id: "qa-2",
+          message: "[자동 회의 1/4] 이번 주 덴트엑스 마감 정리",
+          source: "agent-room",
+          target: "메타 뮤즈",
+          status: "done",
+          reply: "이번 주는 덴트엑스 쪽이 3건이에요. 사업비 증빙(오송), 인천창경 PMS 보완 회신, 그리고 기보 추가서류 확인입니다.",
+          created_at: "2026-12-12T10:06:00.000000+00:00",
+          replied_at: "2026-12-12T10:06:50.000000+00:00",
+          acked: true,
+          meeting_id: "qa-meeting",
+          topic: "이번 주 덴트엑스 마감 정리",
+          turn_index: 1,
+          max_turns: 4,
+          turns_left: 3
+        },
+        {
+          id: "qa-3",
+          message: "[자동 회의 2/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n이번 주는 덴트엑스 쪽이 3건이에요. 사업비 증빙(오송), 인천창경 PMS 보완 회신, 그리고 기보 추가서류 확인입니다.",
+          source: "pickle",
+          target: "피클 AI",
+          status: "done",
+          reply: "증빙은 오송 사업비로 묶고, PMS 보완은 12/11 장애로 누락된 발송분부터 개인메일로 다시 보내는 게 좋아요. 기보는 투자계약 단계로 넘어갔으니 서류 목록만 재확인하면 됩니다.",
+          created_at: "2026-12-12T10:07:10.000000+00:00",
+          replied_at: "2026-12-12T10:08:00.000000+00:00",
+          acked: false,
+          meeting_id: "qa-meeting",
+          topic: "이번 주 덴트엑스 마감 정리",
+          turn_index: 2,
+          max_turns: 4,
+          turns_left: 2
+        },
+        {
+          id: "qa-4",
+          message: "[자동 회의 3/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n증빙은 오송 사업비로 묶고, PMS 보완은 12/11 장애로 누락된 발송분부터 개인메일로 다시 보내는 게 좋아요.",
+          source: "agent-room",
+          target: "메타 뮤즈",
+          status: "done",
+          reply: "그 순서로 가고, 회의 끝나면 제가 12/14~16 일정에 맞춰 다시 정리해 둘게요. 참고 링크: https://ai-office-relay.onrender.com/api/muse-chat/pending?source=pickle&limit=50",
+          created_at: "2026-12-12T10:08:30.000000+00:00",
+          replied_at: "2026-12-12T10:09:00.000000+00:00",
+          acked: false,
+          meeting_id: "qa-meeting",
+          topic: "이번 주 덴트엑스 마감 정리",
+          turn_index: 3,
+          max_turns: 4,
+          turns_left: 1
+        },
+        {
+          id: "qa-5",
+          message: "[자동 회의 4/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n그 순서로 가고, 회의 끝나면 제가 12/14~16 일정에 맞춰 다시 정리해 둘게요.",
+          source: "pickle",
+          target: "피클 AI",
+          status: "pending",
+          reply: null,
+          created_at: "2026-12-12T10:09:30.000000+00:00",
+          replied_at: null,
+          acked: false,
+          meeting_id: "qa-meeting",
+          topic: "이번 주 덴트엑스 마감 정리",
+          turn_index: 4,
+          max_turns: 4,
+          turns_left: 0
+        },
+        {
+          id: "qa-6",
+          message: "내일 아침 일정 요약해줘",
+          source: "pickle",
+          target: "피클 AI",
+          status: "done",
+          reply: "내일 08:00 마운자로 주사, 10:30 일양약품 킥오프예요. 아침 브리핑도 08:00에 넣어 둘게요.",
+          created_at: "2026-12-12T10:12:00.000000+00:00",
+          replied_at: "2026-12-12T10:12:30.000000+00:00",
+          acked: true,
+          meeting_id: null,
+          topic: "내일 아침 일정 요약해줘",
+          turn_index: 1,
+          max_turns: 1,
+          turns_left: 0
+        }
+      ];
+
+      var DESK = [
+        {
+          id: "qa-d1",
+          message: "이번 주 나가는 돈만 정리해줘",
+          target: "메타 뮤즈",
+          source: "web",
+          status: "done",
+          reply: "이번 주는 ① 우리회계법인 기장료 244,200원, ② SBA 바우처 보증보험료가 나가요. 둘 다 12/16 전입니다.",
+          repliedAt: "2026-12-12T10:11:00.000000+00:00",
+          createdAt: "2026-12-12T10:10:00.000000+00:00"
+        },
+        {
+          id: "qa-d2",
+          message: "브라잇홈 현물 정산서 확인해줘",
+          target: "피클 AI",
+          source: "pickle",
+          status: "pending",
+          reply: null,
+          repliedAt: null,
+          createdAt: "2026-12-12T10:13:00.000000+00:00"
+        }
+      ];
+
+      function prelude() {
+        try {
+          sessionStorage.setItem(
+            "aiOffice.session",
+            JSON.stringify({
+              token: "qa-token",
+              email: "qa@example.com",
+              expires_at: new Date(Date.now() + 3600 * 1000).toISOString()
+            })
+          );
+          sessionStorage.setItem("aiOffice.meetingTurns", "4");
+          sessionStorage.setItem("aiOffice.deskLog", JSON.stringify(DESK));
+        } catch (err) {}
+        var feed = FEED;
+        window.fetch = function (url) {
+          var u = String(url);
+          var body = { ok: true };
+          if (u.indexOf("/api/agent-chat/feed") >= 0) {
+            body = { ok: true, feed: feed, count: feed.length };
+          } else if (u.indexOf("/api/muse-chat/replies") >= 0) {
+            body = { ok: true, replies: [], count: 0 };
+          } else if (u.indexOf("/api/muse-chat/ack") >= 0) {
+            body = { ok: true, acked: [] };
+          } else if (u.indexOf("/api/muse-chat/send") >= 0) {
+            body = { ok: true, item: feed[0], meeting_id: null };
+          }
+          return Promise.resolve({
+            status: 200,
+            ok: true,
+            json: function () {
+              return Promise.resolve(body);
+            }
+          });
+        };
+      }
+
+      function measure(win) {
+        var doc = win.document;
+        var vw = win.innerWidth;
+        var over = [];
+        var nodes = doc.querySelectorAll("body *");
+        for (var i = 0; i < nodes.length; i += 1) {
+          var node = nodes[i];
+          var rect = node.getBoundingClientRect();
+          if (rect.width === 0 && rect.height === 0) continue;
+          if (rect.right > vw + 0.5 || rect.left < -0.5) {
+            over.push(
+              node.tagName.toLowerCase() +
+                "." +
+                String(node.className || "").replace(/\s+/g, ".") +
+                " [" +
+                Math.round(rect.left) +
+                "~" +
+                Math.round(rect.right) +
+                "]"
+            );
+            if (over.length >= 8) break;
+          }
+        }
+        return {
+          vw: vw,
+          docScroll: doc.documentElement.scrollWidth,
+          bodyScroll: doc.body.scrollWidth,
+          overflow: over
+        };
+      }
+
+      function makeFrame(width, height, tab) {
+        return fetch("index.html")
+          .then(function (res) {
+            return res.text();
+          })
+          .then(function (html) {
+            var inject =
+              "<script>var FEED=" +
+              JSON.stringify(FEED) +
+              ";var DESK=" +
+              JSON.stringify(DESK) +
+              ";(" +
+              prelude.toString() +
+              ")();<\/script>";
+            var doc = html.replace(/<head>/i, "<head>" + inject);
+            var frame = document.createElement("iframe");
+            frame.width = String(width);
+            frame.height = String(height);
+            frame.setAttribute("data-tab", tab);
+            frame.srcdoc = doc;
+            document.getElementById("frames").appendChild(frame);
+            return new Promise(function (resolve) {
+              frame.addEventListener("load", function () {
+                setTimeout(function () {
+                  try {
+                    if (tab === "desk") frame.contentDocument.getElementById("tab-desk").click();
+                  } catch (err) {}
+                  setTimeout(function () {
+                    resolve(frame);
+                  }, 500);
+                }, 400);
+              });
+            });
+          });
+      }
+
+      var specs = [
+        { w: 390, h: 780, tab: "room", label: "390 room" },
+        { w: 390, h: 780, tab: "desk", label: "390 desk" },
+        { w: 360, h: 700, tab: "room", label: "360 room" },
+        { w: 1100, h: 780, tab: "room", label: "desktop room" }
+      ];
+
+      var hash = (location.hash || "#all").slice(1);
+      if (hash !== "all") {
+        specs = specs.filter(function (s) {
+          return s.label.replace(/\s+/g, "") === hash;
+        });
+        if (!specs.length) specs = [{ w: 390, h: 780, tab: "room", label: "390 room" }];
+      }
+
+      var lines = [];
+      specs
+        .reduce(function (chain, spec) {
+          return chain.then(function () {
+            return makeFrame(spec.w, spec.h, spec.tab).then(function (frame) {
+              var result = measure(frame.contentWindow);
+              var ok = result.docScroll <= result.vw && result.overflow.length === 0;
+              lines.push(
+                spec.label +
+                  " (iframe " +
+                  spec.w +
+                  "px): innerWidth=" +
+                  result.vw +
+                  " docScrollWidth=" +
+                  result.docScroll +
+                  " bodyScrollWidth=" +
+                  result.bodyScroll +
+                  " → " +
+                  (ok ? "OK" : "OVERFLOW")
+              );
+              result.overflow.forEach(function (item) {
+                lines.push("    ! " + item);
+              });
+              document.getElementById("report").textContent = lines.join("\n");
+            });
+          });
+        }, Promise.resolve())
+        .then(function () {
+          var allOk = lines.every(function (line) {
+            return line.indexOf("OVERFLOW") === -1;
+          });
+          lines.push("");
+          lines.push(allOk ? "RESULT: PASS (가로 넘침 없음)" : "RESULT: FAIL");
+          document.getElementById("report").textContent = lines.join("\n");
+          document.title = allOk ? "layout PASS" : "layout FAIL";
+        })
+        .catch(function (err) {
+          document.getElementById("report").textContent = "ERROR: " + err.message;
+        });
+    </script>
+  </body>
+</html>
