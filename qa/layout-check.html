@@ -7,27 +7,27 @@
     <style>
       body {
         margin: 0;
-        padding: 12px;
+        padding: 10px;
         background: #e9eaee;
         font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
       }
       h1 {
-        font-size: 13px;
-        margin: 0 0 10px;
+        font-size: 12px;
+        margin: 0 0 8px;
       }
       pre {
         background: #14161a;
         color: #9dffb0;
-        padding: 10px;
-        font-size: 12px;
-        line-height: 1.45;
+        padding: 8px;
+        font-size: 11.5px;
+        line-height: 1.4;
         white-space: pre-wrap;
         border-radius: 8px;
-        margin: 0 0 12px;
+        margin: 0 0 10px;
       }
       #frames {
         display: flex;
-        gap: 14px;
+        gap: 12px;
         align-items: flex-start;
         flex-wrap: wrap;
       }
@@ -39,7 +39,7 @@
     </style>
   </head>
   <body>
-    <h1>AI 비서실 · layout check (실제 index.html + styles.css + app.js, API는 스텁)</h1>
+    <h1>AI 비서실 · layout check (실제 index.html · styles.css · app.js, API는 스텁)</h1>
     <pre id="report">running…</pre>
     <div id="frames"></div>
 
@@ -79,11 +79,11 @@
         },
         {
           id: "qa-3",
-          message: "[자동 회의 2/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n이번 주는 덴트엑스 쪽이 3건이에요. 사업비 증빙(오송), 인천창경 PMS 보완 회신, 그리고 기보 추가서류 확인입니다.",
+          message: "[자동 회의 2/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n이번 주는 덴트엑스 쪽이 3건이에요.",
           source: "pickle",
           target: "피클 AI",
           status: "done",
-          reply: "증빙은 오송 사업비로 묶고, PMS 보완은 12/11 장애로 누락된 발송분부터 개인메일로 다시 보내는 게 좋아요. 기보는 투자계약 단계로 넘어갔으니 서류 목록만 재확인하면 됩니다.",
+          reply: "증빙은 오송 사업비로 묶고, PMS 보완은 12/11 장애로 누락된 발송분부터 개인메일로 다시 보내는 게 좋아요.",
           created_at: "2026-12-12T10:07:10.000000+00:00",
           replied_at: "2026-12-12T10:08:00.000000+00:00",
           acked: false,
@@ -95,7 +95,7 @@
         },
         {
           id: "qa-4",
-          message: "[자동 회의 3/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n증빙은 오송 사업비로 묶고, PMS 보완은 12/11 장애로 누락된 발송분부터 개인메일로 다시 보내는 게 좋아요.",
+          message: "[자동 회의 3/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n증빙은 오송 사업비로 묶고.",
           source: "agent-room",
           target: "메타 뮤즈",
           status: "done",
@@ -111,7 +111,7 @@
         },
         {
           id: "qa-5",
-          message: "[자동 회의 4/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n그 순서로 가고, 회의 끝나면 제가 12/14~16 일정에 맞춰 다시 정리해 둘게요.",
+          message: "[자동 회의 4/4] 이번 주 덴트엑스 마감 정리\n\n이전 답변:\n그 순서로 가고, 회의 끝나면 다시 정리해 둘게요.",
           source: "pickle",
           target: "피클 AI",
           status: "pending",
@@ -166,40 +166,55 @@
         }
       ];
 
-      function prelude() {
-        try {
-          sessionStorage.setItem(
-            "aiOffice.session",
-            JSON.stringify({
-              token: "qa-token",
-              email: "qa@example.com",
-              expires_at: new Date(Date.now() + 3600 * 1000).toISOString()
+      function preludeSource() {
+        return (
+          "(function(){try{" +
+          "sessionStorage.setItem('aiOffice.session',JSON.stringify({token:'qa-token',email:'qa@example.com',expires_at:new Date(Date.now()+3600000).toISOString()}));" +
+          "sessionStorage.setItem('aiOffice.meetingTurns','4');" +
+          "sessionStorage.setItem('aiOffice.deskLog',JSON.stringify(" +
+          JSON.stringify(DESK) +
+          "));}catch(e){}var FEED=" +
+          JSON.stringify(FEED) +
+          ";window.fetch=function(url){var u=String(url);var body={ok:true};" +
+          "if(u.indexOf('/api/agent-chat/feed')>=0){body={ok:true,feed:FEED,count:FEED.length};}" +
+          "else if(u.indexOf('/api/muse-chat/replies')>=0){body={ok:true,replies:[],count:0};}" +
+          "else if(u.indexOf('/api/muse-chat/ack')>=0){body={ok:true,acked:[]};}" +
+          "else if(u.indexOf('/api/muse-chat/send')>=0){body={ok:true,item:FEED[0],meeting_id:null};}" +
+          "return Promise.resolve({status:200,ok:true,json:function(){return Promise.resolve(body);}});};})();"
+        );
+      }
+
+      var assetsPromise = null;
+
+      function loadAssets() {
+        if (!assetsPromise) {
+          assetsPromise = Promise.all([
+            fetch("index.html", { cache: "no-store" }).then(function (r) {
+              return r.text();
+            }),
+            fetch("styles.css", { cache: "no-store" }).then(function (r) {
+              return r.text();
+            }),
+            fetch("app.js", { cache: "no-store" }).then(function (r) {
+              return r.text();
             })
-          );
-          sessionStorage.setItem("aiOffice.meetingTurns", "4");
-          sessionStorage.setItem("aiOffice.deskLog", JSON.stringify(DESK));
-        } catch (err) {}
-        var feed = FEED;
-        window.fetch = function (url) {
-          var u = String(url);
-          var body = { ok: true };
-          if (u.indexOf("/api/agent-chat/feed") >= 0) {
-            body = { ok: true, feed: feed, count: feed.length };
-          } else if (u.indexOf("/api/muse-chat/replies") >= 0) {
-            body = { ok: true, replies: [], count: 0 };
-          } else if (u.indexOf("/api/muse-chat/ack") >= 0) {
-            body = { ok: true, acked: [] };
-          } else if (u.indexOf("/api/muse-chat/send") >= 0) {
-            body = { ok: true, item: feed[0], meeting_id: null };
-          }
-          return Promise.resolve({
-            status: 200,
-            ok: true,
-            json: function () {
-              return Promise.resolve(body);
-            }
-          });
-        };
+          ]);
+        }
+        return assetsPromise;
+      }
+
+      function buildDoc(assets) {
+        var html = assets[0];
+        var css = assets[1];
+        var js = assets[2];
+        var doc = html
+          .replace(/<link[^>]*styles\.css[^>]*>/, "<style>" + css + "</style>")
+          .replace(/<script[^>]*accounts\.google\.com[^>]*>\s*<\/script>/, "")
+          .replace(/<script[^>]*config\.js[^>]*>\s*<\/script>/, "")
+          .replace(/<script[^>]*app\.js[^>]*>\s*<\/script>/, "");
+        doc = doc.replace(/<head>/i, "<head><script>" + preludeSource() + "</script>");
+        doc = doc.replace(/<\/body>/i, "<script>" + js + "</script></body>");
+        return doc;
       }
 
       function measure(win) {
@@ -207,7 +222,7 @@
         var vw = win.innerWidth;
         var over = [];
         var nodes = doc.querySelectorAll("body *");
-        for (var i = 0; i < nodes.length; i += 1) {
+        for (var i = 0; i < nodes.length && over.length < 8; i += 1) {
           var node = nodes[i];
           var rect = node.getBoundingClientRect();
           if (rect.width === 0 && rect.height === 0) continue;
@@ -216,13 +231,14 @@
               node.tagName.toLowerCase() +
                 "." +
                 String(node.className || "").replace(/\s+/g, ".") +
+                "." +
+                String(node.id || "") +
                 " [" +
                 Math.round(rect.left) +
                 "~" +
                 Math.round(rect.right) +
                 "]"
             );
-            if (over.length >= 8) break;
           }
         }
         return {
@@ -233,40 +249,24 @@
         };
       }
 
-      function makeFrame(width, height, tab) {
-        return fetch("index.html")
-          .then(function (res) {
-            return res.text();
-          })
-          .then(function (html) {
-            var inject =
-              "<script>var FEED=" +
-              JSON.stringify(FEED) +
-              ";var DESK=" +
-              JSON.stringify(DESK) +
-              ";(" +
-              prelude.toString() +
-              ")();<\/script>";
-            var doc = html.replace(/<head>/i, "<head>" + inject);
-            var frame = document.createElement("iframe");
-            frame.width = String(width);
-            frame.height = String(height);
-            frame.setAttribute("data-tab", tab);
-            frame.srcdoc = doc;
-            document.getElementById("frames").appendChild(frame);
-            return new Promise(function (resolve) {
-              frame.addEventListener("load", function () {
-                setTimeout(function () {
-                  try {
-                    if (tab === "desk") frame.contentDocument.getElementById("tab-desk").click();
-                  } catch (err) {}
-                  setTimeout(function () {
-                    resolve(frame);
-                  }, 500);
-                }, 400);
-              });
-            });
+      function makeFrame(assets, width, height, tab) {
+        var frame = document.createElement("iframe");
+        frame.width = String(width);
+        frame.height = String(height);
+        frame.srcdoc = buildDoc(assets);
+        document.getElementById("frames").appendChild(frame);
+        return new Promise(function (resolve) {
+          frame.addEventListener("load", function () {
+            setTimeout(function () {
+              try {
+                if (tab === "desk") frame.contentDocument.getElementById("tab-desk").click();
+              } catch (err) {}
+              setTimeout(function () {
+                resolve(frame);
+              }, 600);
+            }, 500);
           });
+        });
       }
 
       var specs = [
@@ -285,32 +285,35 @@
       }
 
       var lines = [];
-      specs
-        .reduce(function (chain, spec) {
-          return chain.then(function () {
-            return makeFrame(spec.w, spec.h, spec.tab).then(function (frame) {
-              var result = measure(frame.contentWindow);
-              var ok = result.docScroll <= result.vw && result.overflow.length === 0;
-              lines.push(
-                spec.label +
-                  " (iframe " +
-                  spec.w +
-                  "px): innerWidth=" +
-                  result.vw +
-                  " docScrollWidth=" +
-                  result.docScroll +
-                  " bodyScrollWidth=" +
-                  result.bodyScroll +
-                  " → " +
-                  (ok ? "OK" : "OVERFLOW")
-              );
-              result.overflow.forEach(function (item) {
-                lines.push("    ! " + item);
+      loadAssets()
+        .then(function (assets) {
+          return specs.reduce(function (chain, spec) {
+            return chain.then(function () {
+              return makeFrame(assets, spec.w, spec.h, spec.tab).then(function (frame) {
+                var result = measure(frame.contentWindow);
+                var ok = result.docScroll <= result.vw && result.overflow.length === 0;
+                lines.push(
+                  spec.label +
+                    " (iframe " +
+                    spec.w +
+                    "px): innerWidth=" +
+                    result.vw +
+                    " docScrollWidth=" +
+                    result.docScroll +
+                    " bodyScrollWidth=" +
+                    result.bodyScroll +
+                    " → " +
+                    (ok ? "OK" : "OVERFLOW")
+                );
+                result.overflow.forEach(function (item) {
+                  lines.push("    ! " + item);
+                });
+                document.getElementById("report").textContent = lines.join("\n");
+                return frame;
               });
-              document.getElementById("report").textContent = lines.join("\n");
             });
-          });
-        }, Promise.resolve())
+          }, Promise.resolve());
+        })
         .then(function () {
           var allOk = lines.every(function (line) {
             return line.indexOf("OVERFLOW") === -1;
