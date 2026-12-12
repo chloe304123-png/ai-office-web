@@ -39,7 +39,7 @@
     </style>
   </head>
   <body>
-    <h1>AI 비서실 · layout check (실제 index.html · styles.css · app.js, API는 스텁)</h1>
+    <h1>AI 비서실 · layout check v3 (실제 index.html · styles.css · app.js, API는 스텁)</h1>
     <pre id="report">running…</pre>
     <div id="frames"></div>
 
@@ -190,32 +190,24 @@
 
       function loadAssets() {
         if (!assetsPromise) {
-          assetsPromise = Promise.all([
-            fetch(ASSET_BASE + "index.html", { cache: "no-store" }).then(function (r) {
+          assetsPromise = fetch(ASSET_BASE + "index.html?cb=" + Date.now(), { cache: "no-store" }).then(
+            function (r) {
+              if (!r.ok) throw new Error("index.html HTTP " + r.status);
               return r.text();
-            }),
-            fetch(ASSET_BASE + "styles.css", { cache: "no-store" }).then(function (r) {
-              return r.text();
-            }),
-            fetch(ASSET_BASE + "app.js", { cache: "no-store" }).then(function (r) {
-              return r.text();
-            })
-          ]);
+            }
+          );
         }
         return assetsPromise;
       }
 
-      function buildDoc(assets) {
-        var html = assets[0];
-        var css = assets[1];
-        var js = assets[2];
+      function buildDoc(html) {
+        // 실제 파일을 그대로 쓴다: CSS/JS는 jsDelivr가 올바른 content-type으로 제공한다.
         var doc = html
-          .replace(/<link[^>]*styles\.css[^>]*>/, "<style>" + css + "</style>")
-          .replace(/<script[^>]*accounts\.google\.com[^>]*>\s*<\/script>/, "")
-          .replace(/<script[^>]*config\.js[^>]*>\s*<\/script>/, "")
-          .replace(/<script[^>]*app\.js[^>]*>\s*<\/script>/, "");
-        doc = doc.replace(/<head>/i, "<head><script>" + preludeSource() + "</script>");
-        doc = doc.replace(/<\/body>/i, "<script>" + js + "</script></body>");
+          .replace(/href="styles\.css"/, 'href="' + ASSET_BASE + 'styles.css"')
+          .replace(/src="config\.js"/, 'src="' + ASSET_BASE + 'config.js"')
+          .replace(/src="app\.js"/, 'src="' + ASSET_BASE + 'app.js"');
+        doc = doc.replace(/<script[^>]*accounts\.google\.com[^>]*>\s*<\/script>/, "");
+        doc = doc.replace(/<head>/i, "<head><script>" + preludeSource() + "<\/script>");
         return doc;
       }
 
@@ -251,11 +243,11 @@
         };
       }
 
-      function makeFrame(assets, width, height, tab) {
+      function makeFrame(html, width, height, tab) {
         var frame = document.createElement("iframe");
         frame.width = String(width);
         frame.height = String(height);
-        frame.srcdoc = buildDoc(assets);
+        frame.srcdoc = buildDoc(html);
         document.getElementById("frames").appendChild(frame);
         return new Promise(function (resolve) {
           frame.addEventListener("load", function () {
@@ -288,10 +280,10 @@
 
       var lines = [];
       loadAssets()
-        .then(function (assets) {
+        .then(function (html) {
           return specs.reduce(function (chain, spec) {
             return chain.then(function () {
-              return makeFrame(assets, spec.w, spec.h, spec.tab).then(function (frame) {
+              return makeFrame(html, spec.w, spec.h, spec.tab).then(function (frame) {
                 var result = measure(frame.contentWindow);
                 var ok = result.docScroll <= result.vw && result.overflow.length === 0;
                 lines.push(
