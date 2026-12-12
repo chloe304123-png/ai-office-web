@@ -184,18 +184,20 @@
         );
       }
 
+      var ASSET_BASE = location.protocol === "file:" ? "" : "https://cdn.jsdelivr.net/gh/chloe304123-png/ai-office-web@main/";
+
       var assetsPromise = null;
 
       function loadAssets() {
         if (!assetsPromise) {
           assetsPromise = Promise.all([
-            fetch("index.html", { cache: "no-store" }).then(function (r) {
+            fetch(ASSET_BASE + "index.html", { cache: "no-store" }).then(function (r) {
               return r.text();
             }),
-            fetch("styles.css", { cache: "no-store" }).then(function (r) {
+            fetch(ASSET_BASE + "styles.css", { cache: "no-store" }).then(function (r) {
               return r.text();
             }),
-            fetch("app.js", { cache: "no-store" }).then(function (r) {
+            fetch(ASSET_BASE + "app.js", { cache: "no-store" }).then(function (r) {
               return r.text();
             })
           ]);
