@@ -614,7 +614,11 @@
           )
         );
         log.appendChild(badge);
-        if (item.status === "pending") log.appendChild(waitingLine(true));
+        if (item.reply) {
+          log.appendChild(counterpartBubble(who, item.reply, item.replied_at));
+        } else if (item.status === "pending") {
+          log.appendChild(waitingLine(true));
+        }
         return;
       }
 
