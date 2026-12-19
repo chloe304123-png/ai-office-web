@@ -1,8 +1,11 @@
 /* ──────────────────────────────────────────────────────────────
    AI 비서실 — dashboard logic (public, no secrets)
    · 구글 로그인 게이트 (GIS) → 세션 토큰은 sessionStorage에만
+   · 기본 탭은 에이전트 채팅방, 기본 모드는 자동 회의 4턴 (meeting_turns = 4)
+   · 📂 전체 앱 연동 토글은 기본 ON (localStorage 유지) — 최근 워크스페이스
+     연동 현황 스냅샷을 회의 주제 뒤에 붙여 보낸다
    · 탭 1 비서실 지시 : 대상 선택 → 1회 질문 → 25초 폴링 → 표시 즉시 ack
-   · 탭 2 에이전트 채팅방 : 28초마다 feed 동기화, 정리/되돌리기는 화면에서만
+   · 탭 2 에이전트 채팅방 : 15초마다 feed 동기화, 정리/되돌리기는 화면에서만
    ────────────────────────────────────────────────────────────── */
 (function () {
   "use strict";
@@ -15,16 +18,25 @@
   var PICKLE = "피클 AI";
   var MEETING_HEADER = /^\[자동 회의\s*\d+\s*\/\s*\d+\]\s*/;
   var TURN_CHOICES = [4, 6, 8];
+  var CONTEXT_MARKER = "[참고: 구글 워크스페이스 연동 현황]";
+  var CTX_STORAGE_KEY = "ai_office_include_ctx";
+  var MAX_SEND_CHARS = 3900;
+  var DEFAULTS_VERSION = "2";
   var POLL_DESK_MS = 25000;
-  var POLL_ROOM_MS = 28000;
+  var POLL_ROOM_MS = 15000;
+  var REQUEST_TIMEOUT_MS = 25000;
+  var SEND_TIMEOUT_MS = 45000;
+  var AUTH_TIMEOUT_MS = 60000;
   var DESK_LOG_LIMIT = 30;
 
   var K = {
     session: "aiOffice.session",
     turns: "aiOffice.meetingTurns",
     tab: "aiOffice.tab",
+    mode: "aiOffice.mode",
     deskLog: "aiOffice.deskLog",
-    cleared: "aiOffice.cleared"
+    cleared: "aiOffice.cleared",
+    defaultsVersion: "aiOffice.defaultsVersion"
   };
 
   function $(sel) {
@@ -44,11 +56,12 @@
 
   var state = {
     session: null,
-    tab: "desk",
+    tab: "room",
     deskTarget: MUSE,
     roomTarget: MUSE,
-    mode: "once",
+    mode: "meeting",
     turns: 4,
+    includeContext: true,
     deskLog: [],
     feed: [],
     cleared: Object.create(null),
@@ -112,6 +125,29 @@
 
   /* ───────────────────────── API ───────────────────────── */
 
+  function timeoutMessage(ms) {
+    return (
+      "응답이 " + Math.round(ms / 1000) + "초 안에 오지 않았어요. " +
+      "서버가 깨어나는 중일 수 있으니 잠시 뒤 다시 시도해 주세요."
+    );
+  }
+
+  var wakeTried = false;
+
+  // Render 무료 인스턴스는 잠들었다 깨어나면 첫 응답이 늦다. 페이지가 열리면
+  // 가벼운 /health 로 먼저 깨워 두어 로그인·전송이 기다리지 않게 한다.
+  function wakeRelay() {
+    if (wakeTried || !API_BASE) return;
+    wakeTried = true;
+    try {
+      fetch(API_BASE + "/health", { cache: "no-store", credentials: "omit" }).catch(function () {
+        /* 깨우기 실패는 조용히 넘긴다 */
+      });
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
   function api(path, options) {
     var opts = options || {};
     var headers = { Accept: "application/json" };
@@ -119,25 +155,44 @@
     if (opts.auth !== false && state.session && state.session.token) {
       headers.Authorization = "Bearer " + state.session.token;
     }
+    var timeoutMs = Number(opts.timeout) > 0 ? Number(opts.timeout) : REQUEST_TIMEOUT_MS;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timedOut = false;
+    var timer = controller
+      ? setTimeout(function () {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+    function done() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
     return fetch(API_BASE + path, {
       method: opts.method || "GET",
       headers: headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       cache: "no-store",
-      credentials: "omit"
+      credentials: "omit",
+      signal: controller ? controller.signal : undefined
     }).then(
       function (res) {
         // 로그인 요청(auth:false)의 401은 로그인 실패로 다룬다. 그 외 401은 세션 만료.
         if (res.status === 401 && opts.auth !== false) {
+          done();
           handleUnauthorized();
           throw new Error("세션이 만료됐어요. 다시 로그인해 주세요.");
         }
         return res
           .json()
           .catch(function () {
+            if (timedOut) throw new Error(timeoutMessage(timeoutMs));
             return null;
           })
           .then(function (data) {
+            done();
             if (!res.ok) {
               var detail = data && data.detail;
               if (detail && typeof detail !== "string") {
@@ -153,6 +208,8 @@
           });
       },
       function (err) {
+        done();
+        if (timedOut) throw new Error(timeoutMessage(timeoutMs));
         throw new Error("서버에 닿지 못했어요 (" + (err && err.message ? err.message : "network") + ")");
       }
     );
@@ -222,6 +279,7 @@
 
   function showLogin(helpText) {
     stopTimers();
+    wakeRelay();
     $("#shell").hidden = true;
     $("#login").hidden = false;
     initGoogleButton(helpText);
@@ -287,7 +345,8 @@
     api("/api/auth/google", {
       method: "POST",
       body: { id_token: response.credential },
-      auth: false
+      auth: false,
+      timeout: AUTH_TIMEOUT_MS
     })
       .then(function (data) {
         saveSession({
@@ -326,6 +385,7 @@
     restoreDeskLog();
     setMode(state.mode, true);
     setTurns(state.turns, true);
+    applyIncludeContext(state.includeContext, true);
     applyTarget(state.deskTarget, true);
     applyTarget(state.roomTarget, true);
     syncHints();
@@ -470,7 +530,7 @@
 
   function pollDeskReplies() {
     if (!state.session) return Promise.resolve();
-    return api("/api/muse-chat/replies?unacked_only=true&limit=50")
+    return api("/api/muse-chat/replies?unacked_only=true&limit=50", { timeout: 20000 })
       .then(function (data) {
         var fresh = (data.replies || []).filter(function (item) {
           return !item.meeting_id;
@@ -494,6 +554,8 @@
   function sendDesk(event) {
     if (event) event.preventDefault();
     if (!state.session) return;
+    var button = $("#desk-send");
+    if (button && button.disabled) return;
     var input = $("#desk-input");
     var message = (input.value || "").trim();
     if (!message) {
@@ -502,14 +564,19 @@
     }
     var target = state.deskTarget;
     setBusy(true, "#desk-send");
-    api("/api/muse-chat/send", {
-      method: "POST",
-      body: {
-        message: message,
-        source: target === PICKLE ? "pickle" : "web",
-        target: target
-      }
-    })
+    var ctxPromise = state.includeContext ? latestWorkspaceContext() : Promise.resolve(null);
+    ctxPromise
+      .then(function (ctx) {
+        return api("/api/muse-chat/send", {
+          method: "POST",
+          timeout: SEND_TIMEOUT_MS,
+          body: {
+            message: composeMessage(message, ctx),
+            source: target === PICKLE ? "pickle" : "web",
+            target: target
+          }
+        });
+      })
       .then(function (data) {
         input.value = "";
         upsertDeskCard(data.item);
@@ -534,7 +601,7 @@
     if (!state.session) return Promise.resolve();
     var scroll = $("#room-scroll");
     var stick = nearBottom(scroll);
-    return api("/api/agent-chat/feed?limit=200")
+    return api("/api/agent-chat/feed?limit=200", { timeout: 20000 })
       .then(function (data) {
         var feed = data.feed || [];
         var key = feed
@@ -591,7 +658,7 @@
       var empty = el("p", "empty");
       empty.innerHTML = state.feed.length
         ? "화면을 정리했어요.<br />‘되돌리기’로 다시 볼 수 있어요."
-        : "아직 대화가 없어요.<br />아래에서 1회 질문을 보내거나 자동 회의를 켜 보세요.";
+        : "아직 대화가 없어요.<br />아래에 회의 주제를 적어 보내면 4턴 회의가 시작돼요.";
       log.appendChild(empty);
       return;
     }
@@ -711,6 +778,8 @@
   function sendRoom(event) {
     if (event) event.preventDefault();
     if (!state.session) return;
+    var button = $("#room-send");
+    if (button && button.disabled) return;
     var input = $("#room-input");
     var message = (input.value || "").trim();
     if (!message) {
@@ -718,16 +787,20 @@
       return;
     }
 
-    var body = { message: message };
-    if (state.mode === "meeting") {
-      body.meeting_turns = state.turns;
-    } else {
-      body.target = state.roomTarget;
-      body.source = state.roomTarget === PICKLE ? "pickle" : "agent-room";
-    }
-
+    var meeting = state.mode === "meeting";
     setBusy(true, "#room-send");
-    api("/api/muse-chat/send", { method: "POST", body: body })
+    var ctxPromise = state.includeContext ? latestWorkspaceContext() : Promise.resolve(null);
+    ctxPromise
+      .then(function (ctx) {
+        var body = { message: composeMessage(message, ctx) };
+        if (meeting) {
+          body.meeting_turns = state.turns;
+        } else {
+          body.target = state.roomTarget;
+          body.source = state.roomTarget === PICKLE ? "pickle" : "agent-room";
+        }
+        return api("/api/muse-chat/send", { method: "POST", body: body, timeout: SEND_TIMEOUT_MS });
+      })
       .then(function () {
         input.value = "";
         // 새 대화는 항상 보이도록 정리 상태를 풀어 준다.
@@ -739,7 +812,17 @@
       })
       .then(function () {
         scrollRoomToBottom();
-        toast(state.mode === "meeting" ? "자동 회의를 시작했어요 · " + state.turns + "턴" : "보냈어요");
+        toast(meeting ? "자동 회의를 시작했어요 · " + state.turns + "턴" : "보냈어요");
+        // 회의 다음 턴이 빨리 이어지는 경우를 위해 몇 차례 더 일찍 확인한다.
+        setTimeout(function () {
+          if (!document.hidden) loadFeed();
+        }, 3000);
+        setTimeout(function () {
+          if (!document.hidden) loadFeed();
+        }, 8000);
+        setTimeout(function () {
+          if (!document.hidden) loadFeed();
+        }, 16000);
       })
       .catch(function (err) {
         toast("보내지 못했어요 · " + err.message);
@@ -747,6 +830,89 @@
       .then(function () {
         setBusy(false, "#room-send");
       });
+  }
+
+  /* ───────────────────────── 전체 앱 연동 ───────────────────────── */
+
+  function loadIncludeContext() {
+    try {
+      return localStorage.getItem(CTX_STORAGE_KEY) !== "0";
+    } catch (err) {
+      return true;
+    }
+  }
+
+  function saveIncludeContext(on) {
+    try {
+      localStorage.setItem(CTX_STORAGE_KEY, on ? "1" : "0");
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function applyIncludeContext(on, silent) {
+    state.includeContext = Boolean(on);
+    $$(".js-ctx-toggle").forEach(function (btn) {
+      btn.textContent = state.includeContext ? "📂 전체 앱 연동 ON" : "📂 전체 앱 연동 OFF";
+      btn.classList.toggle("is-on", state.includeContext);
+      btn.setAttribute("aria-pressed", String(state.includeContext));
+    });
+    if (!silent) {
+      toast(state.includeContext ? "📂 전체 앱 연동 ON" : "📂 전체 앱 연동 OFF");
+    }
+  }
+
+  function toggleIncludeContext() {
+    applyIncludeContext(!state.includeContext, true);
+    saveIncludeContext(state.includeContext);
+    toast(
+      state.includeContext
+        ? "📂 전체 앱 연동 ON — 최근 연동 현황을 함께 보내요"
+        : "📂 전체 앱 연동 OFF — 주제만 보내요"
+    );
+  }
+
+  // 미니앱이 보낼 때 메시지 뒤에 붙이는 워크스페이스 연동 현황 블록을
+  // 피드에서 가장 최근 것 하나 꺼낸다 (PC 웹은 gog를 직접 돌릴 수 없다).
+  function contextBlockFromItems(items) {
+    if (!Array.isArray(items)) return null;
+    for (var i = items.length - 1; i >= 0; i -= 1) {
+      var item = items[i];
+      var text = String((item && item.message) || "");
+      var idx = text.indexOf(CONTEXT_MARKER);
+      if (idx !== -1) {
+        var block = text.slice(idx).trim();
+        if (block.length > CONTEXT_MARKER.length) {
+          return { text: block, at: item.created_at || null };
+        }
+      }
+    }
+    return null;
+  }
+
+  function latestWorkspaceContext() {
+    var fromFeed = contextBlockFromItems(state.feed);
+    if (fromFeed) return Promise.resolve(fromFeed);
+    return api("/api/agent-chat/feed?limit=60", { timeout: 15000 })
+      .then(function (data) {
+        var feed = data.feed || [];
+        if (!state.feed.length && feed.length) state.feed = feed;
+        return contextBlockFromItems(feed);
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function composeMessage(message, ctx) {
+    var text = String(message || "");
+    var block = ctx && ctx.text ? ctx.text : "";
+    if (!block) return text.slice(0, MAX_SEND_CHARS);
+    var full = text + "\n\n" + block;
+    if (full.length <= MAX_SEND_CHARS) return full;
+    var avail = MAX_SEND_CHARS - text.length - 2;
+    if (avail >= 60) return text + "\n\n" + block.slice(0, avail);
+    return full.slice(0, MAX_SEND_CHARS);
   }
 
   /* ───────────────────────── 대상 / 모드 / 턴 ───────────────────────── */
@@ -765,12 +931,19 @@
   }
 
   function setMode(mode, silent) {
-    state.mode = mode === "meeting" ? "meeting" : "once";
+    state.mode = mode === "once" ? "once" : "meeting";
     $("#mode-once").classList.toggle("is-active", state.mode === "once");
     $("#mode-meeting").classList.toggle("is-active", state.mode === "meeting");
     $("#turn-pills").hidden = state.mode !== "meeting";
     $("#once-targets").hidden = state.mode !== "once";
-    if (!silent) syncHints();
+    if (!silent) {
+      try {
+        sessionStorage.setItem(K.mode, state.mode);
+      } catch (err) {
+        /* ignore */
+      }
+      syncHints();
+    }
   }
 
   function setTurns(turns, silent) {
@@ -793,7 +966,7 @@
     var roomHint = $("#room-hint");
     if (state.mode === "meeting") {
       roomHint.textContent =
-        "자동 회의 " + state.turns + "턴 · 메타 뮤즈 ↔ 피클 AI가 " + state.turns + "번 주고받아요";
+        "자동 회의 " + state.turns + "턴 · 뮤즈 → 클로드 → 피클 순으로 답해요";
       roomInput.placeholder = "회의 주제를 적어 주세요. 예: 이번 주 마감 정리";
     } else {
       roomHint.textContent = "한 번만 묻고 답을 받아요";
@@ -853,6 +1026,10 @@
       });
     });
 
+    $$(".js-ctx-toggle").forEach(function (button) {
+      button.addEventListener("click", toggleIncludeContext);
+    });
+
     $("#clear-view").addEventListener("click", clearView);
     $("#undo-view").addEventListener("click", undoView);
     $("#signout").addEventListener("click", signOut);
@@ -867,10 +1044,27 @@
   /* ───────────────────────── 시작 ───────────────────────── */
 
   function boot() {
+    wakeRelay();
+    // 기본값이 바뀐 세션(예전엔 비서실 지시 탭 + 1회 질문으로 열렸다)은 한 번만
+    // 새 기본값(에이전트 채팅방 + 4턴 회의)으로 되돌린다.
     try {
-      state.tab = sessionStorage.getItem(K.tab) === "room" ? "room" : "desk";
+      if (sessionStorage.getItem(K.defaultsVersion) !== DEFAULTS_VERSION) {
+        sessionStorage.removeItem(K.tab);
+        sessionStorage.removeItem(K.mode);
+        sessionStorage.setItem(K.defaultsVersion, DEFAULTS_VERSION);
+      }
     } catch (err) {
-      state.tab = "desk";
+      /* ignore */
+    }
+    try {
+      state.tab = sessionStorage.getItem(K.tab) === "desk" ? "desk" : "room";
+    } catch (err) {
+      state.tab = "room";
+    }
+    try {
+      state.mode = sessionStorage.getItem(K.mode) === "once" ? "once" : "meeting";
+    } catch (err) {
+      state.mode = "meeting";
     }
     try {
       var savedTurns = Number(sessionStorage.getItem(K.turns));
@@ -878,6 +1072,8 @@
     } catch (err) {
       /* ignore */
     }
+    state.includeContext = loadIncludeContext();
+    applyIncludeContext(state.includeContext, true);
 
     restoreCleared();
     bindEvents();

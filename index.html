@@ -25,7 +25,7 @@
 
           <p class="login-lead">
             셋이 같은 방에서 이야기해요.<br />
-            질문은 <b>1회</b>, 회의는 <b>4턴</b>부터.
+            회의는 기본 <b>4턴</b> · 앱 연동은 기본 <b>ON</b>으로 열려요.
           </p>
 
           <div id="gsi-slot" class="gsi-slot"></div>
@@ -56,9 +56,9 @@
           <button
             type="button"
             id="tab-desk"
-            class="tab is-active"
+            class="tab"
             role="tab"
-            aria-selected="true"
+            aria-selected="false"
             aria-controls="panel-desk"
             data-tab="desk"
           >
@@ -67,9 +67,9 @@
           <button
             type="button"
             id="tab-room"
-            class="tab"
+            class="tab is-active"
             role="tab"
-            aria-selected="false"
+            aria-selected="true"
             aria-controls="panel-room"
             data-tab="room"
           >
@@ -79,7 +79,7 @@
 
         <main class="main">
           <!-- 탭 1 · 비서실 지시 -->
-          <section id="panel-desk" class="panel" role="tabpanel" aria-labelledby="tab-desk">
+          <section id="panel-desk" class="panel" role="tabpanel" aria-labelledby="tab-desk" hidden>
             <div class="panel-head">
               <div class="panel-titles">
                 <h2>비서실 지시</h2>
@@ -96,6 +96,16 @@
             </div>
 
             <form id="desk-form" class="composer" autocomplete="off">
+              <div class="composer-tools">
+                <button
+                  type="button"
+                  class="ctx-chip js-ctx-toggle is-on"
+                  aria-pressed="true"
+                  title="최근에 동기화된 구글 드라이브·캘린더·메일·GitHub 현황을 함께 붙여 보내요"
+                >
+                  📂 전체 앱 연동 ON
+                </button>
+              </div>
               <label class="sr-only" for="desk-input">지시 내용</label>
               <textarea
                 id="desk-input"
@@ -111,11 +121,11 @@
           </section>
 
           <!-- 탭 2 · 에이전트 채팅방 -->
-          <section id="panel-room" class="panel" role="tabpanel" aria-labelledby="tab-room" hidden>
+          <section id="panel-room" class="panel" role="tabpanel" aria-labelledby="tab-room">
             <div class="panel-head">
               <div class="panel-titles">
                 <h2>에이전트 채팅방</h2>
-                <p class="panel-sub">28초마다 동기화 · 셋이 같은 방에서</p>
+                <p class="panel-sub">15초마다 동기화 · 셋이 같은 방에서</p>
               </div>
               <div class="room-actions">
                 <button type="button" id="clear-view" class="ghost">정리</button>
@@ -125,36 +135,44 @@
 
             <div id="room-scroll" class="room-scroll">
               <div id="room-log" class="room-log">
-                <p class="empty">아직 대화가 없어요.<br />아래에서 1회 질문을 보내거나 자동 회의를 켜 보세요.</p>
+                <p class="empty">아직 대화가 없어요.<br />아래에 회의 주제를 적어 보내면 4턴 회의가 시작돼요.</p>
               </div>
             </div>
 
             <form id="room-form" class="composer room-composer" autocomplete="off">
               <div class="composer-tools">
                 <div class="mode" role="group" aria-label="보내기 방식">
-                  <button type="button" id="mode-once" class="mode-btn is-active">💬 1회 질문</button>
-                  <button type="button" id="mode-meeting" class="mode-btn">🤝 자동 회의</button>
+                  <button type="button" id="mode-once" class="mode-btn">💬 1회 질문</button>
+                  <button type="button" id="mode-meeting" class="mode-btn is-active">🤝 자동 회의</button>
                 </div>
-                <div id="once-targets" class="pills" role="group" aria-label="한 번 질문할 대상">
+                <div id="once-targets" class="pills" role="group" aria-label="한 번 질문할 대상" hidden>
                   <button type="button" class="pill is-active" data-target="메타 뮤즈">메타 뮤즈</button>
                   <button type="button" class="pill" data-target="피클 AI">피클 AI</button>
                 </div>
-                <div id="turn-pills" class="pills" role="group" aria-label="회의 턴 수" hidden>
-                  <button type="button" class="pill" data-turns="4">4턴</button>
+                <div id="turn-pills" class="pills" role="group" aria-label="회의 턴 수">
+                  <button type="button" class="pill is-active" data-turns="4">4턴</button>
                   <button type="button" class="pill" data-turns="6">6턴</button>
                   <button type="button" class="pill" data-turns="8">8턴</button>
                 </div>
+                <button
+                  type="button"
+                  class="ctx-chip js-ctx-toggle is-on"
+                  aria-pressed="true"
+                  title="최근에 동기화된 구글 드라이브·캘린더·메일·GitHub 현황을 회의 주제에 함께 붙여 보내요"
+                >
+                  📂 전체 앱 연동 ON
+                </button>
               </div>
 
               <label class="sr-only" for="room-input">메시지</label>
               <textarea
                 id="room-input"
                 rows="2"
-                placeholder="메타 뮤즈에게 한 가지만 물어보세요"
+                placeholder="회의 주제를 적어 주세요. 예: 이번 주 마감 정리"
                 maxlength="4000"
               ></textarea>
               <div class="composer-foot">
-                <span id="room-hint" class="hint">한 번만 묻고 답을 받아요.</span>
+                <span id="room-hint" class="hint">자동 회의 4턴 · 뮤즈 → 클로드 → 피클 순으로 답해요</span>
                 <button type="submit" id="room-send" class="send">보내기</button>
               </div>
             </form>
