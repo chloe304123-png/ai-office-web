@@ -1,6 +1,6 @@
 /* ──────────────────────────────────────────────────────────────
    AI 비서실 — dashboard styles
-   나 = 오른쪽 노랑(#FEE500) · 피클 AI = 왼쪽 민트 · 메타 뮤즈 = 왼쪽 연보라
+   나 = 오른쪽 노랑(#FEE500) · 피클 AI = 왼쪽 민트 · 메타 뮤즈 = 왼쪽 연보라 · 클로드 = 왼쪽 앰버
    모바일 390px까지 가로 스크롤 없이 동작하도록 설계.
    ────────────────────────────────────────────────────────────── */
 
@@ -25,6 +25,11 @@
   --muse-ink: #2f2a52;
   --muse-soft: #f3efff;
   --muse-line: #e1d9fb;
+
+  --claude: #fbd9a5;
+  --claude-ink: #4a2c04;
+  --claude-soft: #fff6e6;
+  --claude-line: #f6dfb8;
 
   --radius: 16px;
   --shadow: 0 12px 34px rgba(20, 22, 28, 0.07);
@@ -209,6 +214,11 @@ button {
 .face.muse .face-dot {
   background: var(--muse);
   border-color: #d2c8f8;
+}
+
+.face.claude .face-dot {
+  background: var(--claude);
+  border-color: #f0c98a;
 }
 
 /* ───────────────────────── 본문 셸 ───────────────────────── */
@@ -432,6 +442,11 @@ button {
   border-color: var(--muse-line);
 }
 
+.desk-a.claude {
+  background: var(--claude-soft);
+  border-color: var(--claude-line);
+}
+
 .desk-a-head {
   display: flex;
   align-items: center;
@@ -565,6 +580,12 @@ button {
   border-bottom-left-radius: 5px;
 }
 
+.msg.other.claude .bubble {
+  background: var(--claude);
+  color: var(--claude-ink);
+  border-bottom-left-radius: 5px;
+}
+
 .avatar {
   flex: 0 0 auto;
   width: 30px;
@@ -588,6 +609,11 @@ button {
   border-color: var(--muse-line);
 }
 
+.msg.other.claude .avatar {
+  background: var(--claude-soft);
+  border-color: var(--claude-line);
+}
+
 .name {
   margin: 0 0 4px 2px;
   font-size: 11.5px;
@@ -601,6 +627,10 @@ button {
 
 .msg.other.muse .name {
   color: #5b4bb5;
+}
+
+.msg.other.claude .name {
+  color: #a85a00;
 }
 
 .meta {

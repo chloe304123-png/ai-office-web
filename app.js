@@ -16,6 +16,7 @@
 
   var MUSE = "메타 뮤즈";
   var PICKLE = "피클 AI";
+  var CLAUDE = "클로드";
   var MEETING_HEADER = /^\[자동 회의\s*\d+\s*\/\s*\d+\]\s*/;
   var TURN_CHOICES = [4, 6, 8];
   var CONTEXT_MARKER = "[참고: 구글 워크스페이스 연동 현황]";
@@ -109,8 +110,29 @@
   }
 
   function answererOf(item) {
-    if (item.source === "pickle") return PICKLE;
-    if (item.target === PICKLE) return PICKLE;
+    if (!item) return MUSE;
+    if (item.source === "pickle" || item.target === PICKLE) return PICKLE;
+    if (item.source === "claude" || item.target === CLAUDE || item.target === "claude") return CLAUDE;
+    return MUSE;
+  }
+
+  function agentKey(name) {
+    if (name === PICKLE || name === "pickle") return "pickle";
+    if (name === CLAUDE || name === "claude") return "claude";
+    return "muse";
+  }
+
+  function agentIcon(name) {
+    var key = agentKey(name);
+    if (key === "pickle") return "🥒";
+    if (key === "claude") return "✳️";
+    return "🎵";
+  }
+
+  function agentName(name) {
+    var key = agentKey(name);
+    if (key === "pickle") return PICKLE;
+    if (key === "claude") return CLAUDE;
     return MUSE;
   }
 
@@ -502,17 +524,17 @@
 
     state.deskLog.forEach(function (card) {
       var box = el("article", "desk-card");
-      box.appendChild(el("div", "desk-who", "나 → " + (card.target || MUSE)));
+      box.appendChild(el("div", "desk-who", "나 → " + agentName(card.target || answererOf(card))));
 
       var question = el("p", "desk-text", card.message);
       box.appendChild(question);
 
       if (card.reply) {
-        var who = card.target === PICKLE || card.source === "pickle" ? PICKLE : card.target || MUSE;
-        var answer = el("div", "desk-a " + (who === PICKLE ? "pickle" : "muse"));
+        var who = card.target === PICKLE || card.source === "pickle" ? PICKLE : answererOf(card);
+        var answer = el("div", "desk-a " + agentKey(who));
         var head = el("div", "desk-a-head");
-        head.appendChild(el("span", "dot", who === PICKLE ? "🥒" : "🎵"));
-        head.appendChild(el("span", null, who));
+        head.appendChild(el("span", "dot", agentIcon(who)));
+        head.appendChild(el("span", null, agentName(who)));
         head.appendChild(el("span", "time", timeLabel(card.repliedAt)));
         answer.appendChild(head);
         answer.appendChild(el("p", "desk-reply", card.reply));
@@ -572,7 +594,7 @@
           timeout: SEND_TIMEOUT_MS,
           body: {
             message: composeMessage(message, ctx),
-            source: target === PICKLE ? "pickle" : "web",
+            source: target === PICKLE ? "pickle" : target === CLAUDE ? "claude" : "web",
             target: target
           }
         });
@@ -634,11 +656,10 @@
   }
 
   function counterpartBubble(name, text, when) {
-    var pickle = name === PICKLE;
-    var row = el("div", "msg other " + (pickle ? "pickle" : "muse"));
-    row.appendChild(el("div", "avatar", pickle ? "🥒" : "🎵"));
+    var row = el("div", "msg other " + agentKey(name));
+    row.appendChild(el("div", "avatar", agentIcon(name)));
     var col = el("div", "col");
-    col.appendChild(el("div", "name", name));
+    col.appendChild(el("div", "name", agentName(name)));
     col.appendChild(el("div", "bubble", text));
     if (when) col.appendChild(el("div", "meta", timeLabel(when)));
     row.appendChild(col);
@@ -797,7 +818,12 @@
           body.meeting_turns = state.turns;
         } else {
           body.target = state.roomTarget;
-          body.source = state.roomTarget === PICKLE ? "pickle" : "agent-room";
+          body.source =
+            state.roomTarget === PICKLE
+              ? "pickle"
+              : state.roomTarget === CLAUDE
+                ? "claude"
+                : "agent-room";
         }
         return api("/api/muse-chat/send", { method: "POST", body: body, timeout: SEND_TIMEOUT_MS });
       })
@@ -918,7 +944,7 @@
   /* ───────────────────────── 대상 / 모드 / 턴 ───────────────────────── */
 
   function applyTarget(target, silent) {
-    var name = target === PICKLE ? PICKLE : MUSE;
+    var name = agentName(target);
     state.deskTarget = name;
     state.roomTarget = name;
     $$("#desk-target .seg").forEach(function (button) {
@@ -975,7 +1001,11 @@
 
     $("#desk-input").placeholder = state.deskTarget + "에게 한 가지만 물어보세요";
     $("#desk-hint").textContent =
-      state.deskTarget === PICKLE ? "예: 피클, 오늘 남은 마감만 알려줘" : "예: 오늘 남은 마감만 알려줘";
+      state.deskTarget === PICKLE
+        ? "예: 피클, 오늘 남은 마감만 알려줘"
+        : state.deskTarget === CLAUDE
+          ? "예: 클로드, 이 메일 답장 초안 써줘"
+          : "예: 오늘 남은 마감만 알려줘";
   }
 
   /* ───────────────────────── 이벤트 연결 ───────────────────────── */
